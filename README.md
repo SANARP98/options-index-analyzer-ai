@@ -11,6 +11,8 @@ A real-time NSE option chain analyser for NIFTY and BANKNIFTY with algorithmic s
 - **Historical data** — up to 200 in-memory snapshots + full SQLite persistence for backtesting
 - **Dark dashboard** — single-page Chart.js UI with zoom/pan, strike detail table, and analysis panel
 
+> **Full feature documentation and usage guide:** [docs/FEATURES.md](docs/FEATURES.md)
+
 ## Prerequisites
 
 | Tool | Version |
@@ -130,6 +132,7 @@ Pre-computation is done before calling the AI so it focuses on interpretation, n
 - The app only polls NSE during **market hours (9:15–15:30 IST, weekdays)**. Outside hours it returns cached data.
 - A pre-market warning is shown before 9:45 AM — early data can be noisy.
 - AI trade setups are subject to **30-day rolling performance gating** — the AI won't generate new setups if recent accuracy is below threshold.
+- See [docs/FEATURES.md](docs/FEATURES.md) for the full feature reference and step-by-step usage guide.
 - See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full module dependency graph and data flow.
 
 ## Running Without a Web Server (CLI mode)
