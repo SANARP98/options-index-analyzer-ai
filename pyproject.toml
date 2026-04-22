@@ -1,0 +1,14 @@
+[project]
+name = "options-index-analyzer-ai"
+version = "1.0.0"
+description = "Real-time NSE option chain analyser with algorithmic scoring and AI-driven analysis"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "requests>=2.32.5",
+    "python-dotenv>=1.0.0",
+    "anthropic>=0.20.0",
+    "openai>=1.0.0",
+    "pytz>=2024.1",
+]

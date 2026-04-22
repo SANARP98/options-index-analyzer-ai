@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NSE Trending OI</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  header { background: #1a1d2e; border-bottom: 1px solid #2d3148; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 1.1rem; font-weight: 600; color: #a0a8d4; letter-spacing: 0.05em; }
+  .tabs { display: flex; gap: 4px; }
+  .tab { padding: 6px 20px; border-radius: 6px; cursor: pointer; font-size: 0.875rem; font-weight: 500; border: 1px solid #2d3148; background: transparent; color: #a0a8d4; transition: all 0.15s; }
+  .tab.active { background: #3b4fd8; border-color: #3b4fd8; color: #fff; }
+  .controls { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .controls label { font-size: 0.8rem; color: #6b7280; }
+  .controls input[type=number] { width: 90px; padding: 5px 8px; border-radius: 6px; border: 1px solid #2d3148; background: #1a1d2e; color: #e2e8f0; font-size: 0.875rem; }
+  .controls select { padding: 5px 8px; border-radius: 6px; border: 1px solid #2d3148; background: #1a1d2e; color: #e2e8f0; font-size: 0.875rem; }
+  .controls button { padding: 6px 16px; border-radius: 6px; border: none; background: #3b4fd8; color: #fff; cursor: pointer; font-size: 0.875rem; }
+  .controls button:hover { background: #4a5ee8; }
+  .status { font-size: 0.75rem; padding: 3px 10px; border-radius: 12px; }
+  .status.live { background: #064e3b; color: #34d399; }
+  .status.err  { background: #7f1d1d; color: #fca5a5; }
+  .pre-banner { background: #78350f; color: #fcd34d; padding: 8px 24px; font-size: 0.82rem; font-weight: 500; display: none; }
+  main { padding: 20px 24px; display: flex; flex-direction: column; gap: 20px; }
+  .snapshot { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .card { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 14px 16px; }
+  .card .label { font-size: 0.7rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+  .card .value { font-size: 1.25rem; font-weight: 600; }
+  .card .value.green { color: #34d399; }
+  .card .value.red   { color: #f87171; }
+  .card .value.yellow{ color: #fbbf24; }
+  .sentiment-banner { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 14px 20px; font-size: 1rem; font-weight: 500; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+  .chart-box { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 16px; }
+  .chart-box h3 { font-size: 0.8rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px; }
+  canvas { width: 100% !important; }
+  .ts { font-size: 0.7rem; color: #4b5563; margin-top: 2px; }
+  /* Last-5 table */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #2d3148; }
+  .table-section-label { font-size: 0.75rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  table th { background: #1a1d2e; color: #6b7280; padding: 8px 10px; text-align: right; white-space: nowrap; font-weight: 500; border-bottom: 1px solid #2d3148; }
+  table th:first-child { text-align: left; }
+  table td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #1e2235; font-variant-numeric: tabular-nums; }
+  table td:first-child { text-align: left; color: #a0a8d4; }
+  table tr:last-child td { border-bottom: none; }
+  table tr:nth-child(even) td { background: #13161f; }
+  .pos { color: #34d399; }
+  .neg { color: #f87171; }
+  .neu { color: #fbbf24; }
+  .atm-row td { background: #2a2416 !important; }
+  /* Analysis panel */
+  .analysis-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .analysis-card { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 8px; padding: 10px 14px; }
+  .analysis-card .ac-label { font-size: 0.68rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .analysis-card .ac-value { font-size: 0.95rem; font-weight: 600; word-break: break-word; }
+  .analysis-rows { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; }
+  .analysis-row { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 6px; padding: 8px 12px; }
+  .analysis-row .ar-label { color: #6b7280; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+  .analysis-row .ar-text { color: #e2e8f0; line-height: 1.4; }
+  .btn-sm { padding: 5px 14px; border-radius: 6px; border: 1px solid #2d3148; background: #1a1d2e; color: #a0a8d4; cursor: pointer; font-size: 0.8rem; transition: all 0.15s; }
+  .btn-sm:hover:not(:disabled) { background: #2d3148; color: #e2e8f0; }
+  .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm.active { background: #3b4fd8; border-color: #3b4fd8; color: #fff; }
+  .badge { display: inline-block; font-size: 0.68rem; padding: 2px 8px; border-radius: 10px; background: #1e293b; color: #94a3b8; margin-left: 8px; vertical-align: middle; }
+  .badge.algo { background: #064e3b; color: #34d399; }
+  .badge.claude { background: #1e1b4b; color: #a78bfa; }
+  .badge.gpt { background: #052e16; color: #4ade80; }
+  .setup-card { background:#111318;border:1px solid #2d3148;border-radius:8px;padding:10px 12px;font-size:0.75rem; }
+  .setup-card-empty { background:#0d0f1a;border:1px dashed #2d3148;border-radius:8px;padding:10px 12px;font-size:0.72rem;color:#374151;text-align:center; }
+  .setup-dir-buy  { display:inline-block;padding:2px 8px;border-radius:4px;background:#052e16;color:#34d399;font-weight:700;font-size:0.75rem;margin-bottom:6px; }
+  .setup-dir-sell { display:inline-block;padding:2px 8px;border-radius:4px;background:#450a0a;color:#f87171;font-weight:700;font-size:0.75rem;margin-bottom:6px; }
+  .setup-outcome-hit  { color:#34d399;font-weight:700; }
+  .setup-outcome-miss { color:#f87171;font-weight:700; }
+  .setup-outcome-run  { color:#fbbf24; }
+  .setup-hist-hit  { background:#052e16; }
+  .setup-hist-miss { background:#450a0a; }
+  /* Zone proximity alert */
+  .zone-alert { border-radius: 10px; padding: 10px 18px; font-size: 0.82rem; font-weight: 600; display: none; }
+  .zone-alert.support    { background:#052e16; border:1px solid #166534; color:#34d399; }
+  .zone-alert.resistance { background:#450a0a; border:1px solid #7f1d1d; color:#f87171; }
+  .zone-alert.both       { background:#1c1008; border:1px solid #78350f; color:#fbbf24; }
+  /* Primary trade card */
+  .primary-trade-card { background:#111318; border:1px solid #2d3148; border-radius:10px; padding:11px 18px; display:none; align-items:center; gap:14px; flex-wrap:wrap; }
+  .primary-trade-card.buy  { border-color:#166534; }
+  .primary-trade-card.sell { border-color:#7f1d1d; }
+  /* OI spike bar */
+  .oi-spike-bar { background:#1a1d2e; border:1px solid #2d3148; border-radius:10px; padding:10px 18px; display:none; align-items:center; gap:14px; flex-wrap:wrap; font-size:0.78rem; }
+  /* OI sparkline cell */
+  .spark { display:inline-block; vertical-align:middle; }
+  /* OI summary grid cards */
+  .oi-sum-card { background:#111318; border:1px solid #2d3148; border-radius:8px; padding:10px 14px; font-size:0.75rem; }
+  .oi-sum-card h4 { font-size:0.68rem; color:#6b7280; text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  .oi-sum-row { display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid #1e2235; }
+  .oi-sum-row:last-child { border-bottom:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NSE Trending OI</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchSymbol('NIFTY', this)">NIFTY</button>
+    <button class="tab" onclick="switchSymbol('BANKNIFTY', this)">BANKNIFTY</button>
+  </div>
+  <div class="controls">
+    <label>Strike <input type="number" id="strikeInput" placeholder="auto-ATM" step="50"/></label>
+    <label>Wings
+      <select id="wingsSelect">
+        <option value="7">±7</option>
+        <option value="10">±10</option>
+      </select>
+    </label>
+    <button onclick="reconnect()">Apply</button>
+    <label style="font-size:0.78rem;color:#6b7280;margin-left:8px;cursor:pointer">
+      <input type="checkbox" id="showExtras" onchange="toggleExtras()"> Vol/IV
+    </label>
+    <span class="status err" id="status">Connecting…</span>
+  </div>
+</header>
+<div class="pre-banner" id="preBanner">⏳ Pre-analysis period — OI data before 9:45 AM is market open noise. Observe only, do not act.</div>
+<main>
+  <div class="snapshot" id="snapshot">
+    <div class="card"><div class="label">Spot</div><div class="value" id="v-spot">—</div></div>
+    <div class="card"><div class="label">ATM</div><div class="value" id="v-atm">—</div></div>
+    <div class="card"><div class="label">Expiry</div><div class="value" id="v-exp" style="font-size:0.9rem">—</div></div>
+    <div class="card"><div class="label">Put OI</div><div class="value green" id="v-poi">—</div></div>
+    <div class="card"><div class="label">Call OI</div><div class="value red" id="v-coi">—</div></div>
+    <div class="card"><div class="label">Difference</div><div class="value" id="v-diff">—</div></div>
+    <div class="card"><div class="label">PCR</div><div class="value yellow" id="v-pcr">—</div></div>
+    <div class="card"><div class="label">Put Chg OI</div><div class="value" id="v-pchg">—</div></div>
+    <div class="card"><div class="label">Call Chg OI</div><div class="value" id="v-cchg">—</div></div>
+    <div class="card"><div class="label">ChgDiff</div><div class="value" id="v-cdiff">—</div></div>
+    <div class="card"><div class="label">Dir %</div><div class="value" id="v-dir">—</div></div>
+    <div class="card"><div class="label">OI Trend</div><div class="value" id="v-trend">—</div></div>
+    <div class="card"><div class="label">Put ΔPrice ₹</div><div class="value" id="v-ppchg">—</div></div>
+    <div class="card"><div class="label">Call ΔPrice ₹</div><div class="value" id="v-cpchg">—</div></div>
+    <div class="card"><div class="label">ATM CE IV</div><div class="value yellow" id="v-ceiv">—</div></div>
+    <div class="card"><div class="label">ATM PE IV</div><div class="value yellow" id="v-peiv">—</div></div>
+    <div class="card"><div class="label">PE/CE Ratio</div><div class="value" id="v-ratio" title="ATM PE LTP ÷ CE LTP · >1.15 bearish fear · <0.87 bullish fear">—</div></div>
+    <div class="card"><div class="label">Max Pain</div><div class="value yellow" id="v-maxpain" title="Strike where writer losses are minimised — market tends to pin near expiry">—</div></div>
+  </div>
+  <div class="sentiment-banner" id="sentiment">—</div>
+
+  <!-- Trade Setup Cards -->
+  <div id="tradeSetupSection" style="margin-bottom:20px">
+    <div class="table-section-label" style="display:flex;justify-content:space-between;align-items:center">
+      <span>AI Trade Setups — Latest Analysis</span>
+      <span id="tradeSetupTime" style="font-size:0.72rem;font-weight:400;color:#6b7280"></span>
+    </div>
+    <div id="tradeSetupActionTag" style="display:none;margin-top:6px;margin-bottom:4px;font-size:0.72rem;padding:5px 12px;border-radius:6px;font-weight:500"></div>
+    <div id="tradeSetupCards" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">
+      <div class="setup-card-empty" data-key="atm_ce_15min">ATM CE 15min</div>
+      <div class="setup-card-empty" data-key="atm_pe_15min">ATM PE 15min</div>
+      <div class="setup-card-empty" data-key="atm_ce_1hr">ATM CE 1hr</div>
+      <div class="setup-card-empty" data-key="atm_pe_1hr">ATM PE 1hr</div>
+    </div>
+    <!-- Setup history table -->
+    <div style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+        <span style="font-size:0.72rem;color:#6b7280">Setup History</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <!-- Direction filter group -->
+          <div style="display:flex;align-items:center;gap:3px">
+            <span style="font-size:0.6rem;color:#4b5563;margin-right:2px">Dir:</span>
+            <button id="filterAll"  onclick="setSetupFilter('all')"  class="filter-btn filter-active" style="font-size:0.65rem;padding:2px 8px;border-radius:4px;border:1px solid #3b82f6;background:#1e3a5f;color:#93c5fd;cursor:pointer">All</button>
+            <button id="filterBuy"  onclick="setSetupFilter('buy')"  class="filter-btn" style="font-size:0.65rem;padding:2px 8px;border-radius:4px;border:1px solid #374151;background:#111318;color:#6b7280;cursor:pointer">Buy Only</button>
+            <button id="filterSell" onclick="setSetupFilter('sell')" class="filter-btn" style="font-size:0.65rem;padding:2px 8px;border-radius:4px;border:1px solid #374151;background:#111318;color:#6b7280;cursor:pointer">Sell Only</button>
+          </div>
+          <!-- Date filter group -->
+          <div style="display:flex;align-items:center;gap:3px">
+            <span style="font-size:0.6rem;color:#4b5563;margin-right:2px">Date:</span>
+            <button id="filterToday" onclick="setSetupDateFilter('today')" class="filter-date-btn filter-date-active" style="font-size:0.65rem;padding:2px 8px;border-radius:4px;border:1px solid #3b82f6;background:#1e3a5f;color:#93c5fd;cursor:pointer">Today</button>
+            <select id="filterDatePicker" onchange="setSetupDateFilter(this.value)" style="font-size:0.65rem;padding:2px 6px;border-radius:4px;border:1px solid #374151;background:#111318;color:#6b7280;cursor:pointer;max-height:160px;outline:none">
+              <option value="">History…</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="setupHistoryWrap" style="overflow-x:auto">
+        <table id="setupHistoryTable" style="width:100%;border-collapse:collapse;font-size:0.72rem;display:none">
+          <thead>
+            <tr style="color:#6b7280;border-bottom:1px solid #2d3148">
+              <th style="text-align:left;padding:4px 8px">Time</th>
+              <th style="text-align:left;padding:4px 8px">TF</th>
+              <th style="text-align:right;padding:4px 8px">Strike</th>
+              <th style="text-align:left;padding:4px 8px">Inst</th>
+              <th style="text-align:left;padding:4px 8px">Dir</th>
+              <th style="text-align:right;padding:4px 8px">Entry</th>
+              <th style="text-align:right;padding:4px 8px">Curr LTP</th>
+              <th style="text-align:right;padding:4px 8px">Target</th>
+              <th style="text-align:right;padding:4px 8px">Stop</th>
+              <th style="text-align:right;padding:4px 8px">Live P&amp;L</th>
+              <th style="text-align:left;padding:4px 8px">Outcome</th>
+              <th style="text-align:left;padding:4px 8px">Late Hit</th>
+              <th style="text-align:right;padding:4px 8px">Final P&amp;L%</th>
+            </tr>
+          </thead>
+          <tbody id="setupHistoryBody"></tbody>
+        </table>
+        <div id="setupHistoryEmpty" style="color:#4b5563;font-size:0.75rem;padding:8px 0">Run an analysis to generate trade setups…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zone proximity alert -->
+  <div class="zone-alert" id="zoneAlert"></div>
+
+  <!-- Primary trade card -->
+  <div class="primary-trade-card" id="primaryTradeCard">
+    <span style="font-size:0.68rem;color:#6b7280;text-transform:uppercase;letter-spacing:.07em">Primary Trade</span>
+    <span id="ptDir" style="font-size:1.1rem;font-weight:700"></span>
+    <span id="ptLabel" style="font-size:0.82rem;color:#a0a8d4"></span>
+    <span style="color:#2d3148">|</span>
+    <span style="font-size:0.72rem;color:#6b7280">Entry</span><span id="ptEntry" style="font-size:0.85rem;font-weight:600;color:#e2e8f0"></span>
+    <span style="font-size:0.72rem;color:#6b7280">Live</span><span id="ptLive" style="font-size:0.82rem;color:#a0a8d4"></span>
+    <span style="font-size:0.72rem;color:#6b7280">Target</span><span id="ptTarget" style="font-size:0.82rem;color:#34d399"></span>
+    <span style="font-size:0.72rem;color:#6b7280">Stop</span><span id="ptStop" style="font-size:0.82rem;color:#f87171"></span>
+    <span style="color:#2d3148">|</span>
+    <span style="font-size:0.72rem;color:#6b7280">P&amp;L</span><span id="ptPnl" style="font-size:0.9rem;font-weight:700"></span>
+    <span id="ptAge" style="font-size:0.68rem;color:#4b5563;margin-left:auto"></span>
+    <button onclick="clearPrimaryTrade()" style="font-size:0.65rem;padding:2px 8px;border-radius:4px;border:1px solid #374151;background:#111318;color:#6b7280;cursor:pointer">✕</button>
+  </div>
+
+  <!-- OI spike bar -->
+  <div class="oi-spike-bar" id="oiSpikeBar">
+    <span style="font-size:0.68rem;color:#6b7280;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap">OI Movers</span>
+    <span id="oiSpikeContent" style="display:flex;gap:12px;flex-wrap:wrap"></span>
+  </div>
+
+  <!-- Chart zoom controls -->
+  <div style="display:flex;align-items:center;gap:12px;padding:8px 0 4px;font-size:0.8rem;color:#6b7280;">
+    <span>Scroll to zoom · Drag to pan</span>
+    <button onclick="resetAllZoom()" style="padding:4px 12px;background:#1e2235;border:1px solid #2d3148;border-radius:6px;color:#a0a8d4;cursor:pointer;font-size:0.8rem;">Reset Zoom</button>
+  </div>
+
+  <!-- Row 1: OI charts -->
+  <div class="charts">
+    <div class="chart-box"><h3>Filtered PCR</h3><canvas id="chartPcr"></canvas></div>
+    <div class="chart-box"><h3>OI Difference (Put − Call)</h3><canvas id="chartDiff"></canvas></div>
+    <div class="chart-box"><h3>ChgDiff (OI Change Dominance)</h3><canvas id="chartChg"></canvas></div>
+  </div>
+
+  <!-- Row 2: Price change charts -->
+  <div class="charts">
+    <div class="chart-box"><h3>Call Price Change ₹ (sum across strikes)</h3><canvas id="chartCallPrice"></canvas></div>
+    <div class="chart-box"><h3>Put Price Change ₹ (sum across strikes)</h3><canvas id="chartPutPrice"></canvas></div>
+    <div class="chart-box"><h3>OI ChgDiff vs Price Change (overlay)</h3><canvas id="chartOverlay"></canvas></div>
+  </div>
+
+  <!-- Strike detail table (latest fetch) -->
+  <div>
+    <div class="table-section-label">Strike Detail <span id="strikeDetailTs" style="font-weight:400;color:#4b5563"></span></div>
+    <div class="table-wrap">
+      <table id="strikeTable">
+        <thead>
+          <tr>
+            <th>CE Act</th>
+            <th class="col-extra" style="display:none">CE Vol</th>
+            <th class="col-extra" style="display:none">CE IV</th>
+            <th>CE LTP</th>
+            <th>CE ΔPrice</th>
+            <th>CE Chg OI</th>
+            <th>CE OI</th>
+            <th style="text-align:center">Strike</th>
+            <th>OI Trend</th>
+            <th>PE OI</th>
+            <th>PE Chg OI</th>
+            <th>PE ΔPrice</th>
+            <th>PE LTP</th>
+            <th class="col-extra" style="display:none">PE IV</th>
+            <th class="col-extra" style="display:none">PE Vol</th>
+            <th>PE Act</th>
+          </tr>
+        </thead>
+        <tbody id="strikeBody">
+          <tr><td colspan="16" style="text-align:center;color:#6b7280">Waiting for data…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Market Analysis panel -->
+  <div>
+    <div class="table-section-label">Market Analysis</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
+
+      <!-- Algorithmic -->
+      <div style="background:#111318;border:1px solid #2d3148;border-radius:10px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.07em;color:#6b7280">Algorithmic</span>
+          <span class="badge algo">auto</span>
+        </div>
+        <div id="panelAlgo"><div style="color:#4b5563;font-size:0.8rem">Waiting for first data…</div></div>
+      </div>
+
+      <!-- Claude -->
+      <div style="background:#111318;border:1px solid #2d3148;border-radius:10px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.07em;color:#6b7280">Claude</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn-sm" id="btnClaude" onclick="runAI('anthropic')">Analyse ▶</button>
+            <button class="btn-sm" id="btnClaudeHistory" onclick="runAIWithHistory()" style="background:#1e2035;font-size:0.65rem" title="Include past analysis performance in prompt">Review &amp; Analyse ↺</button>
+            <button class="btn-sm" id="btnClaudeAll" onclick="runAIAll()" style="background:#1a1030;border-color:#7c3aed;font-size:0.65rem" title="Include performance + all previous Claude outputs in prompt">All Analyse ◈</button>
+          </div>
+        </div>
+        <div id="panelClaude"><div style="color:#4b5563;font-size:0.8rem">Click Analyse to run Claude…</div></div>
+      </div>
+
+      <!-- ChatGPT -->
+      <div style="background:#111318;border:1px solid #2d3148;border-radius:10px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.07em;color:#6b7280">ChatGPT</span>
+          <button class="btn-sm" id="btnGPT" onclick="runAI('openai')">Analyse ▶</button>
+        </div>
+        <div id="panelGPT"><div style="color:#4b5563;font-size:0.8rem">Click Analyse to run ChatGPT…</div></div>
+      </div>
+
+      <!-- Claude All Analyse -->
+      <div style="background:#111318;border:1px solid #3b1d6e;border-radius:10px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.07em;color:#a78bfa">Claude · Full Context</span>
+          <button class="btn-sm" id="btnClaudeAll2" onclick="runAIAll()" style="background:#1a1030;border-color:#7c3aed;font-size:0.65rem">All Analyse ◈</button>
+        </div>
+        <div id="panelClaudeAll"><div style="color:#4b5563;font-size:0.8rem">Click All Analyse to run Claude with full history…</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Session OI Summary -->
+  <div id="oiSummarySection">
+    <div class="table-section-label" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Session OI Build Summary <span id="oiSummaryTs" style="font-weight:400;color:#4b5563"></span></span>
+      <button class="btn-sm" id="btnOiSummary" onclick="fetchOiSummary()">Refresh ↺</button>
+    </div>
+    <div id="oiSummaryContent" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-top:8px">
+      <div style="color:#4b5563;font-size:0.78rem">Click Refresh to load session OI changes…</div>
+    </div>
+  </div>
+
+  <!-- Last 5 readings table -->
+  <div>
+    <div class="table-section-label">Last 5 Readings</div>
+    <div class="table-wrap">
+      <table id="histTable">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Spot</th>
+            <th>ATM</th>
+            <th>Put OI</th>
+            <th>Call OI</th>
+            <th>Diff</th>
+            <th>PCR</th>
+            <th>Put Chg OI</th>
+            <th>Call Chg OI</th>
+            <th>ChgDiff</th>
+            <th>Put ΔPrice</th>
+            <th>Call ΔPrice</th>
+            <th>Sentiment</th>
+          </tr>
+        </thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ts" id="lastTs"></div>
+</main>
+
+<script>
+const MAX_PTS = 200;
+const _hashSym = (location.hash || '').replace('#', '').toUpperCase();
+let symbol = (_hashSym === 'BANKNIFTY') ? 'BANKNIFTY' : 'NIFTY';
+let es = null;
+const recentRows = [];
+const _historySnapshots = [];  // all snapshots received (replay + live) for sparklines; max 200
+let latestStrikes = [];
+let latestAtm = null;
+let lastData = null;
+
+// Persist last analysis output per panel so it survives reconnect/symbol switch
+const _lastAnalysis = {};  // { [panelId]: { html: string, ts: string } }
+
+function _saveAnalysisPanel(panelId, tsLabel) {
+  const el = document.getElementById(panelId);
+  if (!el) return;
+  const ts = tsLabel || new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  _lastAnalysis[panelId] = { html: el.innerHTML, ts };
+}
+
+async function _initPanelsFromDB() {
+  try {
+    const res = await fetch(`/api/last-analysis?symbol=${symbol}`);
+    const data = await res.json();
+    if (data.standard) {
+      renderAnalysis(data.standard, 'panelClaude');
+      _saveAnalysisPanel('panelClaude', data.standard.created_at);
+      _restoreAnalysisPanel('panelClaude', 'Click Analyse to run Claude…');
+    }
+    if (data.all) {
+      renderAnalysis(data.all, 'panelClaudeAll');
+      _saveAnalysisPanel('panelClaudeAll', data.all.created_at);
+      _restoreAnalysisPanel('panelClaudeAll', 'Click All Analyse to run Claude with full history…');
+    }
+  } catch(e) { /* silently ignore — panels stay at placeholder */ }
+}
+
+function _restoreAnalysisPanel(panelId, placeholder) {
+  const saved = _lastAnalysis[panelId];
+  if (!saved) {
+    document.getElementById(panelId).innerHTML = `<div style="color:#4b5563;font-size:0.8rem">${placeholder}</div>`;
+    return;
+  }
+  document.getElementById(panelId).innerHTML =
+    `<div style="font-size:0.68rem;color:#78716c;margin-bottom:8px;padding:3px 8px;background:#1c1a17;border-radius:4px;border-left:2px solid #78716c">` +
+    `⏱ Last generated at ${saved.ts} — stale</div>` +
+    saved.html;
+}
+
+// ── Feature state ──────────────────────────────────────────
+let _primaryTrade = null;   // { direction, target_pct, stop_pct, strike, entry_price, instrument, timeframe }
+let _primaryInst  = null;   // 'CE' | 'PE'
+let _primaryTf    = null;   // '15min' | '1hr'
+let _primaryTradeTime = null; // Date when trade was set
+
+// ── Sound + Notification ───────────────────────────────────
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine'; osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.start(); osc.stop(ctx.currentTime + 0.5);
+  } catch(_) {}
+}
+
+function notifyTrade(trade, inst) {
+  const dir   = trade.direction;
+  const label = `${trade.strike ?? latestAtm} ${inst} ${trade.timeframe ?? ''}`.trim();
+  const body  = `${dir} · Entry ${trade.entry_price?.toFixed(1) ?? '?'} · Tgt ${trade.target_pct}% · Stp ${trade.stop_pct}%`;
+  beep();
+  if (Notification.permission === 'granted') {
+    new Notification(`TAKE TRADE — ${label}`, { body, icon: '/static/favicon.ico', tag: 'trade-alert' });
+  }
+}
+
+// ── Zone proximity alert ───────────────────────────────────
+function checkZoneProximity(spot, algoData) {
+  const el = document.getElementById('zoneAlert');
+  if (!algoData || !spot) { el.style.display = 'none'; return; }
+  const thresh = spot < 30000 ? 75 : 150; // NIFTY vs BANKNIFTY
+  const supp = (algoData.support_zones  ?? algoData.algo_baseline?.support_zones  ?? []).flat();
+  const res  = (algoData.resistance_zones ?? algoData.algo_baseline?.resistance_zones ?? []).flat();
+  const nearSupp = supp.filter(z => z && Math.abs(spot - z) <= thresh);
+  const nearRes  = res.filter(z => z && Math.abs(spot - z) <= thresh);
+  if (!nearSupp.length && !nearRes.length) { el.style.display = 'none'; return; }
+  el.className = 'zone-alert ' + (nearSupp.length && nearRes.length ? 'both' : nearSupp.length ? 'support' : 'resistance');
+  const parts = [];
+  if (nearSupp.length) parts.push(`Support ${nearSupp.join(', ')} (${Math.min(...nearSupp.map(z => Math.abs(spot - z))).toFixed(0)}pt)`);
+  if (nearRes.length)  parts.push(`Resistance ${nearRes.join(', ')} (${Math.min(...nearRes.map(z => Math.abs(spot - z))).toFixed(0)}pt)`);
+  el.textContent = '⚠ Spot near ' + parts.join(' & ');
+  el.style.display = 'block';
+}
+
+// ── OI spike detector ──────────────────────────────────────
+function updateOiSpikes(currentStrikes, prevData) {
+  const bar = document.getElementById('oiSpikeBar');
+  const content = document.getElementById('oiSpikeContent');
+  if (!currentStrikes?.length || !prevData?.strikes?.length) { bar.style.display = 'none'; return; }
+  const prevIdx = {};
+  prevData.strikes.forEach(s => { prevIdx[s.strike] = s; });
+  const spikes = [];
+  currentStrikes.forEach(s => {
+    const p = prevIdx[s.strike];
+    if (!p) return;
+    const ceDelta = (s.ce_chg ?? 0) - (p.ce_chg ?? 0);
+    const peDelta = (s.pe_chg ?? 0) - (p.pe_chg ?? 0);
+    if (Math.abs(ceDelta) >= 8000) spikes.push({ strike: s.strike, inst: 'CE', delta: ceDelta });
+    if (Math.abs(peDelta) >= 8000) spikes.push({ strike: s.strike, inst: 'PE', delta: peDelta });
+  });
+  spikes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const top = spikes.slice(0, 4);
+  if (!top.length) { bar.style.display = 'none'; return; }
+  content.innerHTML = top.map(sp => {
+    const sign   = sp.delta > 0 ? '+' : '';
+    const isCall = sp.inst === 'CE';
+    // CE build-up = bearish (red), PE build-up = bullish (green); unwinding inverts
+    const color  = (isCall && sp.delta > 0) || (!isCall && sp.delta < 0) ? '#f87171' : '#34d399';
+    return `<span style="color:${color};white-space:nowrap">${sp.strike} ${sp.inst} <b>${sign}${(sp.delta/1000).toFixed(0)}K</b></span>`;
+  }).join('');
+  bar.style.display = 'flex';
+}
+
+// ── ATM PE/CE ratio ────────────────────────────────────────
+function updateAtmRatio(strikes, atm) {
+  const el = document.getElementById('v-ratio');
+  if (!el || !strikes?.length || !atm) { if(el) el.textContent = '—'; return; }
+  const atmRow = strikes.find(s => s.strike === atm);
+  if (!atmRow || !atmRow.ce_ltp || !atmRow.pe_ltp) { el.textContent = '—'; return; }
+  const ratio = atmRow.pe_ltp / atmRow.ce_ltp;
+  el.textContent = ratio.toFixed(2);
+  el.className = 'value ' + (ratio > 1.15 ? 'red' : ratio < 0.87 ? 'green' : 'yellow');
+}
+
+// ── Primary trade card ─────────────────────────────────────
+function setPrimaryTrade(aiData) {
+  const pt = aiData.primary_trade;
+  if (!pt) return;
+  // Identify which key is the primary trade
+  let inst = 'CE', tf = '15min';
+  for (const [key, s] of Object.entries(aiData.trade_setups ?? {})) {
+    if (s.direction === pt.direction && s.target_pct === pt.target_pct && s.stop_pct === pt.stop_pct) {
+      if (key.includes('_pe_')) inst = 'PE';
+      if (key.includes('1hr'))  tf = '1hr';
+      break;
+    }
+  }
+  _primaryTrade = { ...pt, strike: pt.strike ?? latestAtm, timeframe: tf };
+  _primaryInst  = inst;
+  _primaryTf    = tf;
+  _primaryTradeTime = new Date();
+  renderPrimaryTrade();
+  notifyTrade(_primaryTrade, inst);
+}
+
+function clearPrimaryTrade() {
+  _primaryTrade = null;
+  document.getElementById('primaryTradeCard').style.display = 'none';
+}
+
+function renderPrimaryTrade() {
+  const card = document.getElementById('primaryTradeCard');
+  if (!_primaryTrade) { card.style.display = 'none'; return; }
+  const pt    = _primaryTrade;
+  const isBuy = pt.direction === 'BUY';
+
+  // Find live LTP for this strike/inst
+  let liveLtp = null;
+  if (latestStrikes?.length && pt.strike) {
+    const row = latestStrikes.find(s => s.strike === pt.strike);
+    if (row) liveLtp = _primaryInst === 'CE' ? row.ce_ltp : row.pe_ltp;
+  }
+
+  const pnlPct = liveLtp && pt.entry_price
+    ? ((isBuy ? (liveLtp - pt.entry_price) : (pt.entry_price - liveLtp)) / pt.entry_price * 100)
+    : null;
+
+  const ageMin = _primaryTradeTime ? Math.floor((Date.now() - _primaryTradeTime) / 60000) : 0;
+
+  document.getElementById('ptDir').textContent = isBuy ? '▲ BUY' : '▼ SELL';
+  document.getElementById('ptDir').style.color = isBuy ? '#34d399' : '#f87171';
+  document.getElementById('ptLabel').textContent = `${pt.strike} ${_primaryInst} · ${_primaryTf}`;
+  document.getElementById('ptEntry').textContent = pt.entry_price?.toFixed(1) ?? '—';
+  document.getElementById('ptLive').textContent  = liveLtp?.toFixed(1) ?? '—';
+  document.getElementById('ptTarget').textContent = pt.target_price?.toFixed(1) ?? `~${pt.target_pct}%`;
+  document.getElementById('ptStop').textContent  = pt.stop_price?.toFixed(1) ?? `~${pt.stop_pct}%`;
+  document.getElementById('ptAge').textContent   = ageMin > 0 ? `${ageMin}m ago` : 'Just set';
+
+  const pnlEl = document.getElementById('ptPnl');
+  if (pnlPct !== null) {
+    pnlEl.textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(1) + '%';
+    pnlEl.style.color = pnlPct >= 0 ? '#34d399' : '#f87171';
+  } else {
+    pnlEl.textContent = '—';
+    pnlEl.style.color = '#6b7280';
+  }
+
+  card.className = 'primary-trade-card ' + (isBuy ? 'buy' : 'sell');
+  card.style.display = 'flex';
+}
+
+const labels = [];
+const pcrData = [], diffData = [], chgData = [], callPriceData = [], putPriceData = [];
+
+const scaleOpts = {
+  x: { ticks: { color: '#4b5563', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: '#1e2235' } },
+  y: { ticks: { color: '#4b5563', font: { size: 10 } }, grid: { color: '#1e2235' } },
+};
+
+const zoomPluginCfg = {
+  zoom: {
+    wheel: { enabled: true },
+    pinch: { enabled: true },
+    mode: 'x',
+  },
+  pan: {
+    enabled: true,
+    mode: 'x',
+  },
+  limits: {
+    x: { minRange: 5 },
+  },
+};
+
+const chartCfg = (label, data, color, type = 'line') => ({
+  type,
+  data: {
+    labels,
+    datasets: [{
+      label,
+      data,
+      borderColor: color,
+      backgroundColor: type === 'bar'
+        ? data.map(v => v >= 0 ? 'rgba(52,211,153,0.5)' : 'rgba(248,113,113,0.5)')
+        : color + '33',
+      borderWidth: type === 'bar' ? 0 : 2,
+      fill: type === 'line',
+      tension: 0.3,
+      pointRadius: 2,
+    }]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    plugins: { legend: { display: false }, zoom: zoomPluginCfg },
+    scales: scaleOpts,
+  }
+});
+
+const pcrChart      = new Chart(document.getElementById('chartPcr'),      chartCfg('PCR', pcrData, '#a78bfa'));
+const diffChart     = new Chart(document.getElementById('chartDiff'),     chartCfg('Diff', diffData, '#38bdf8'));
+const chgChart      = new Chart(document.getElementById('chartChg'),      chartCfg('ChgDiff', chgData, '#34d399', 'bar'));
+const callPriceChart = new Chart(document.getElementById('chartCallPrice'), chartCfg('Call ΔPrice', callPriceData, '#f87171'));
+const putPriceChart  = new Chart(document.getElementById('chartPutPrice'),  chartCfg('Put ΔPrice',  putPriceData,  '#34d399'));
+
+// Overlay chart: ChgDiff bars + Call/Put price change lines on secondary Y-axis
+const overlayChart = new Chart(document.getElementById('chartOverlay'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [
+      {
+        type: 'bar',
+        label: 'OI ChgDiff',
+        data: chgData,
+        backgroundColor: chgData.map(v => v >= 0 ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.45)'),
+        borderWidth: 0,
+        yAxisID: 'y',
+      },
+      {
+        type: 'line',
+        label: 'Call ΔPrice',
+        data: callPriceData,
+        borderColor: '#f87171',
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.3,
+        yAxisID: 'y2',
+      },
+      {
+        type: 'line',
+        label: 'Put ΔPrice',
+        data: putPriceData,
+        borderColor: '#34d399',
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.3,
+        yAxisID: 'y2',
+      },
+    ]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    plugins: {
+      legend: { display: true, labels: { color: '#6b7280', font: { size: 10 } } },
+      zoom: zoomPluginCfg,
+    },
+    scales: {
+      x:  { ticks: { color: '#4b5563', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: '#1e2235' } },
+      y:  { position: 'left',  ticks: { color: '#4b5563', font: { size: 10 } }, grid: { color: '#1e2235' },
+            title: { display: true, text: 'OI Chg', color: '#4b5563', font: { size: 9 } } },
+      y2: { position: 'right', ticks: { color: '#4b5563', font: { size: 10 } }, grid: { drawOnChartArea: false },
+            title: { display: true, text: '₹ Chg', color: '#4b5563', font: { size: 9 } } },
+    }
+  }
+});
+
+// Add PCR = 1 baseline
+pcrChart.data.datasets.push({
+  label: 'Neutral',
+  data: labels.map(() => 1),
+  borderColor: '#6b728050',
+  borderDash: [4, 4],
+  borderWidth: 1,
+  fill: false,
+  pointRadius: 0,
+});
+
+function push(ts, pcr, diff, chg, callPrc, putPrc) {
+  if (labels.length >= MAX_PTS) {
+    labels.shift(); pcrData.shift(); diffData.shift(); chgData.shift();
+    callPriceData.shift(); putPriceData.shift();
+    if (pcrChart.data.datasets[1]) pcrChart.data.datasets[1].data.shift();
+  }
+  labels.push(ts);
+  pcrData.push(pcr);
+  diffData.push(diff);
+  chgData.push(chg);
+  callPriceData.push(callPrc);
+  putPriceData.push(putPrc);
+  if (pcrChart.data.datasets[1]) pcrChart.data.datasets[1].data.push(1);
+
+  // update bar colors
+  chgChart.data.datasets[0].backgroundColor     = chgData.map(v => v >= 0 ? 'rgba(52,211,153,0.55)' : 'rgba(248,113,113,0.55)');
+  overlayChart.data.datasets[0].backgroundColor = chgData.map(v => v >= 0 ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.45)');
+
+  pcrChart.update('none');
+  diffChart.update('none');
+  chgChart.update('none');
+  callPriceChart.update('none');
+  putPriceChart.update('none');
+  overlayChart.update('none');
+}
+
+function resetAllZoom() {
+  [pcrChart, diffChart, chgChart, callPriceChart, putPriceChart, overlayChart].forEach(c => c.resetZoom());
+}
+
+function toggleExtras() {
+  const show = document.getElementById('showExtras').checked;
+  document.querySelectorAll('.col-extra').forEach(el => {
+    el.style.display = show ? '' : 'none';
+  });
+}
+
+function fmt(n) { return typeof n === 'number' ? n.toLocaleString('en-IN') : '—'; }
+function fmtP(n) { return typeof n === 'number' ? (n >= 0 ? '+' : '') + n.toFixed(2) : '—'; }
+function colorClass(n) { return n > 0 ? 'green' : n < 0 ? 'red' : 'yellow'; }
+function tdColor(n) { return typeof n === 'number' ? (n > 0 ? 'pos' : n < 0 ? 'neg' : 'neu') : ''; }
+
+// ── Writer/buyer classification ──────────────────────────────────
+function classifyAction(priceChg, oiChg) {
+  if (oiChg === 0 && priceChg === 0) return 'Neutral';
+  if (priceChg > 0 && oiChg > 0) return 'Long Build';
+  if (priceChg < 0 && oiChg > 0) return 'Short Build';
+  if (priceChg > 0 && oiChg < 0) return 'Short Covering';
+  if (priceChg < 0 && oiChg < 0) return 'Long Unwinding';
+  return 'Neutral';
+}
+
+function actionLabel(act) {
+  const map = {'Long Build':'LB','Short Build':'SB','Short Covering':'SC','Long Unwinding':'LU','Neutral':'—'};
+  return map[act] || act;
+}
+
+function actionColor(act) {
+  if (act === 'Long Build' || act === 'Short Covering') return '#34d399';
+  if (act === 'Short Build' || act === 'Long Unwinding') return '#f87171';
+  return '#94a3b8';
+}
+
+// ── Algorithmic analysis engine ──────────────────────────────────
+function computeAlgo(strikes, atm, agg) {
+  if (!strikes.length) return null;
+
+  // Support = ranked by PE_OI * PE_ChgOI (both positive)
+  const spot = agg.spot_price || atm;
+  const supportCandidates = strikes
+    .filter(s => s.pe_oi > 0 && s.pe_chg > 0 && s.strike <= spot)
+    .map(s => ({strike: s.strike, score: s.pe_oi * s.pe_chg}))
+    .sort((a,b) => b.score - a.score);
+  const supportZones = supportCandidates.slice(0,3).map(s=>s.strike).sort((a,b)=>a-b);
+
+  // Resistance = ranked by CE_OI * CE_ChgOI (both positive)
+  const resistCandidates = strikes
+    .filter(s => s.ce_oi > 0 && s.ce_chg > 0 && s.strike >= spot)
+    .map(s => ({strike: s.strike, score: s.ce_oi * s.ce_chg}))
+    .sort((a,b) => b.score - a.score);
+  const resistanceZones = resistCandidates.slice(0,3).map(s=>s.strike).sort((a,b)=>a-b);
+
+  // Fallback: if no candidates with positive chg, use raw OI
+  if (!supportZones.length) {
+    const byPeOi = [...strikes].filter(s=>s.strike<=spot).sort((a,b) => b.pe_oi - a.pe_oi);
+    supportZones.push(...byPeOi.slice(0,3).map(s=>s.strike).sort((a,b)=>a-b));
+  }
+  if (!resistanceZones.length) {
+    const byCeOi = [...strikes].filter(s=>s.strike>=spot).sort((a,b) => b.ce_oi - a.ce_oi);
+    resistanceZones.push(...byCeOi.slice(0,3).map(s=>s.strike).sort((a,b)=>a-b));
+  }
+
+  // Expected range from OI walls
+  const expectedSupport    = supportCandidates[0]?.strike ?? supportZones[0] ?? null;
+  const expectedResistance = resistCandidates[0]?.strike ?? resistanceZones[0] ?? null;
+  const expected_range = expectedSupport && expectedResistance
+    ? `${expectedSupport}–${expectedResistance}` : 'Insufficient data';
+
+  // Fresh money: highest combined abs Chg OI
+  const byChg = [...strikes].sort((a,b)=>(Math.abs(b.ce_chg)+Math.abs(b.pe_chg))-(Math.abs(a.ce_chg)+Math.abs(a.pe_chg)));
+  const freshZone = byChg.slice(0,2).map(s=>s.strike).sort((a,b)=>a-b);
+
+  // Battle strikes: appear in top-5 of both sides
+  const byCeOi = [...strikes].sort((a,b) => b.ce_oi - a.ce_oi);
+  const byPeOi = [...strikes].sort((a,b) => b.pe_oi - a.pe_oi);
+  const topCeSet = new Set(byCeOi.slice(0,5).map(s=>s.strike));
+  const topPeSet = new Set(byPeOi.slice(0,5).map(s=>s.strike));
+  const battleStrikes = strikes.filter(s=>topCeSet.has(s.strike)&&topPeSet.has(s.strike)).map(s=>s.strike);
+
+  // Weighted dominance score (ATM=1.0, ±1=0.9 ... ±7=0.3)
+  const strikeStep = agg.strike_step || 50;
+  let weightedPutChg = 0, weightedCallChg = 0;
+  strikes.forEach(s => {
+    const dist = Math.abs(s.strike - atm) / strikeStep;
+    const w = Math.max(0.3, 1.0 - dist * 0.1);
+    weightedPutChg  += w * s.pe_chg;
+    weightedCallChg += w * s.ce_chg;
+  });
+  const weighted_dominance = Math.round(weightedPutChg - weightedCallChg);
+
+  // Bias & strength
+  const chgDiff = agg.chg_difference ?? 0;
+  const dirPct  = Math.abs(agg.direction_change_pct ?? 0);
+  const bias = chgDiff > 0 ? 'Bullish' : chgDiff < 0 ? 'Bearish' : 'Neutral';
+  const bias_strength = dirPct > 60 ? 'Strong' : dirPct > 30 ? 'Moderate' : 'Weak';
+
+  // ATM pin/straddle detection
+  const atmStrike = strikes.find(s => s.strike === atm);
+  let atm_classification = 'No signal at ATM';
+  let pin_score = 0;
+  if (atmStrike) {
+    const ceAct = atmStrike.ce_action;
+    const peAct = atmStrike.pe_action;
+    if (ceAct === 'Short Build' && peAct === 'Short Build') {
+      atm_classification = `Straddle writers active at ${atm} — pin risk HIGH`;
+      pin_score = 1.0;
+    } else if (ceAct === 'Short Build') {
+      atm_classification = `CE writers capping ${atm} (${peAct} on PE side)`;
+      pin_score = 0.5;
+    } else if (peAct === 'Short Build') {
+      atm_classification = `PE writers defending ${atm} (${ceAct} on CE side)`;
+      pin_score = 0.5;
+    } else {
+      atm_classification = `ATM ${atm}: CE=${ceAct}, PE=${peAct}`;
+    }
+  }
+
+  // Writer vs buyer counts
+  const cw = strikes.filter(s=>s.ce_action==='Short Build').length;
+  const pb = strikes.filter(s=>s.pe_action==='Long Build').length;
+  const pw = strikes.filter(s=>s.pe_action==='Short Build').length;
+  const cb = strikes.filter(s=>s.ce_action==='Long Build').length;
+  const n  = strikes.length;
+
+  // Put unwind risk
+  const putUnwind = strikes.filter(s=>s.strike>atm).sort((a,b)=>a.strike-b.strike).find(s=>s.pe_chg<0)?.strike ?? null;
+
+  return {
+    support_zones:      supportZones,
+    resistance_zones:   resistanceZones,
+    expected_range,
+    weighted_dominance,
+    atm_classification,
+    pin_score,
+    bias,
+    bias_strength,
+    fresh_money_zone:   `Highest activity at ${freshZone.join(' & ')}${battleStrikes.length ? ` — battle zone at ${battleStrikes.join(', ')}` : ''}`,
+    writer_buyer_summary: `Call writing ${cw}/${n} | Call buying ${cb}/${n} | Put writing ${pw}/${n} | Put buying ${pb}/${n}`,
+    key_risk:           putUnwind
+      ? `Put OI unwinding above ${putUnwind} — support may weaken`
+      : 'No put OI unwind detected above ATM',
+    short_term_signal:  agg.sentiment ?? '—',
+  };
+}
+
+// ── Render analysis panel ─────────────────────────────────────────
+function renderAnalysis(data, panelId) {
+  const biasColor = data.bias === 'Bullish' ? '#34d399' : data.bias === 'Bearish' ? '#f87171' : '#fbbf24';
+  const strengthColor = data.bias_strength === 'Strong' ? '#f87171' : data.bias_strength === 'Moderate' ? '#fbbf24' : '#94a3b8';
+  function flattenZones(zones) {
+    if (!Array.isArray(zones)) return zones ?? '—';
+    return zones.map(z => (typeof z === 'object' && z !== null) ? (z.strike ?? z.level ?? z.price ?? z.k ?? '?') : z).join(', ') || '—';
+  }
+  const sup = flattenZones(data.support_zones);
+  const res = flattenZones(data.resistance_zones);
+  const pinColor = (data.pin_score ?? 0) >= 1 ? '#f87171' : (data.pin_score ?? 0) >= 0.5 ? '#fbbf24' : '#94a3b8';
+  const domColor = (data.weighted_dominance ?? 0) > 0 ? '#34d399' : (data.weighted_dominance ?? 0) < 0 ? '#f87171' : '#94a3b8';
+
+  // Scenarios (from AI responses)
+  let scenarioHtml = '';
+  if (data.scenarios) {
+    const s = data.scenarios;
+    scenarioHtml = `
+      <div class="analysis-row"><div class="ar-label">Break Up</div><div class="ar-text" style="color:#34d399">${s.break_up ?? '—'}</div></div>
+      <div class="analysis-row"><div class="ar-label">Break Down</div><div class="ar-text" style="color:#f87171">${s.break_down ?? '—'}</div></div>
+      <div class="analysis-row"><div class="ar-label">Range Hold</div><div class="ar-text" style="color:#fbbf24">${s.range_hold ?? '—'}</div></div>`;
+  }
+
+  document.getElementById(panelId).innerHTML = `
+    <div class="analysis-cards">
+      <div class="analysis-card">
+        <div class="ac-label">Bias</div>
+        <div class="ac-value" style="color:${biasColor}">${data.bias ?? '—'}</div>
+      </div>
+      <div class="analysis-card">
+        <div class="ac-label">Strength</div>
+        <div class="ac-value" style="color:${strengthColor}">${data.bias_strength ?? '—'}</div>
+      </div>
+      <div class="analysis-card">
+        <div class="ac-label">Support</div>
+        <div class="ac-value" style="color:#34d399;font-size:0.82rem">${sup}</div>
+      </div>
+      <div class="analysis-card">
+        <div class="ac-label">Resistance</div>
+        <div class="ac-value" style="color:#f87171;font-size:0.82rem">${res}</div>
+      </div>
+      ${data.expected_range ? `<div class="analysis-card">
+        <div class="ac-label">Expected Range</div>
+        <div class="ac-value" style="color:#38bdf8;font-size:0.82rem">${data.expected_range}</div>
+      </div>` : ''}
+      ${data.weighted_dominance !== undefined ? `<div class="analysis-card">
+        <div class="ac-label">Weighted Dominance</div>
+        <div class="ac-value" style="color:${domColor}">${fmt(data.weighted_dominance)}</div>
+      </div>` : ''}
+      ${data.bull_score !== undefined ? `<div class="analysis-card">
+        <div class="ac-label">Bull Score</div>
+        <div class="ac-value" style="color:#34d399">${Number(data.bull_score).toFixed(1)}%</div>
+      </div>` : ''}
+      ${data.bear_score !== undefined ? `<div class="analysis-card">
+        <div class="ac-label">Bear Score</div>
+        <div class="ac-value" style="color:#f87171">${Number(data.bear_score).toFixed(1)}%</div>
+      </div>` : ''}
+      ${data.range_score !== undefined ? `<div class="analysis-card">
+        <div class="ac-label">Range Score</div>
+        <div class="ac-value" style="color:#fbbf24">${Number(data.range_score).toFixed(1)}%</div>
+      </div>` : ''}
+      ${data.confidence !== undefined ? `<div class="analysis-card">
+        <div class="ac-label">Confidence</div>
+        <div class="ac-value" style="color:#38bdf8">${Number(data.confidence).toFixed(1)}%</div>
+      </div>` : ''}
+      ${data.atm_classification ? `<div class="analysis-card" style="grid-column:span 2">
+        <div class="ac-label" style="color:${pinColor}">ATM Classification</div>
+        <div class="ac-value" style="font-size:0.78rem;color:${pinColor}">${data.atm_classification}</div>
+      </div>` : ''}
+    </div>
+    <div class="analysis-rows">
+      <div class="analysis-row"><div class="ar-label">Fresh Money Zone</div><div class="ar-text">${data.fresh_money_zone ?? '—'}</div></div>
+      <div class="analysis-row"><div class="ar-label">Writer vs Buyer</div><div class="ar-text">${data.writer_buyer_summary ?? '—'}</div></div>
+      <div class="analysis-row"><div class="ar-label">Key Risk</div><div class="ar-text">${data.key_risk ?? '—'}</div></div>
+      <div class="analysis-row"><div class="ar-label">Short-term Signal</div><div class="ar-text">${data.short_term_signal ?? '—'}</div></div>
+      ${scenarioHtml}
+    </div>`;
+}
+
+function showAlgo() {
+  if (!latestStrikes.length || !lastData) return;
+  const algoResult = computeAlgo(latestStrikes, latestAtm, lastData);
+  window._lastAlgoFeatures = algoResult;  // cache for zone proximity
+  renderAnalysis(algoResult, 'panelAlgo');
+}
+
+async function runAI(provider) {
+  if (!latestStrikes.length) { alert('No data yet — wait for first fetch'); return; }
+  const isAnthropic = provider === 'anthropic';
+  const btnId  = isAnthropic ? 'btnClaude' : 'btnGPT';
+  const panelId = isAnthropic ? 'panelClaude' : 'panelGPT';
+  const btn = document.getElementById(btnId);
+  btn.textContent = '…';
+  btn.disabled = true;
+  document.getElementById(panelId).innerHTML = '<div style="color:#4b5563;font-size:0.8rem">Analysing…</div>';
+  try {
+    const payload = {
+      provider, symbol,
+      strikes: latestStrikes, atm: latestAtm,
+      spot_price:           lastData?.spot_price,
+      expiry:               lastData?.expiry,
+      sentiment:            lastData?.sentiment,
+      filtered_pcr:         lastData?.filtered_pcr,
+      chg_difference:       lastData?.chg_difference,
+      direction_change_pct: lastData?.direction_change_pct,
+      strike_step:          lastData?.strike_step,
+      timestamp:            lastData?.timestamp,
+      total_put_oi:         lastData?.total_put_oi,
+      total_call_oi:        lastData?.total_call_oi,
+      total_put_chg:        lastData?.total_put_chg,
+      total_call_chg:       lastData?.total_call_chg,
+      total_put_price_chg:  lastData?.total_put_price_chg,
+      total_call_price_chg: lastData?.total_call_price_chg,
+      total_put_volume:     lastData?.total_put_volume,
+      total_call_volume:    lastData?.total_call_volume,
+      atm_iv:               lastData?.atm_iv,
+      difference_trend:     lastData?.difference_trend,
+    };
+    const res  = await fetch('/api/analyse', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await res.json();
+    if (data.error) {
+      const rawBlock = data.raw
+        ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:#9ca3af;font-size:0.72rem">Raw AI output ▼</summary><pre style="font-size:0.65rem;color:#d1d5db;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;background:#0d1117;padding:8px;border-radius:6px;margin-top:4px">${data.raw.replace(/</g,'&lt;')}</pre></details>`
+        : '';
+      document.getElementById(panelId).innerHTML = `<div style="color:#f87171;font-size:0.8rem">⚠ ${data.error}${rawBlock}</div>`;
+      return;
+    }
+    renderAnalysis(data, panelId);
+    _saveAnalysisPanel(panelId);
+    updateSetupActionTag(data.action, data.confluence?.reasons);
+    if (data.trade_setups && Object.keys(data.trade_setups).length) {
+      renderTradeSetupCards(data.trade_setups, data.atm, data.spot);
+      fetchSetupHistory();
+    }
+    if (data.action === 'TAKE_TRADE' && data.primary_trade) setPrimaryTrade(data);
+  } catch(e) {
+    document.getElementById(panelId).innerHTML = `<div style="color:#f87171;font-size:0.8rem">Network error: ${e.message}</div>`;
+  } finally {
+    btn.textContent = 'Analyse ▶';
+    btn.disabled = false;
+  }
+}
+
+async function runAIWithHistory() {
+  if (!latestStrikes.length) { alert('No data yet — wait for first fetch'); return; }
+  const btn = document.getElementById('btnClaudeHistory');
+  const panelId = 'panelClaude';
+  btn.textContent = '…';
+  btn.disabled = true;
+  document.getElementById(panelId).innerHTML = '<div style="color:#4b5563;font-size:0.8rem">Reviewing past performance + analysing…</div>';
+  try {
+    const payload = {
+      provider: 'anthropic', symbol,
+      strikes: latestStrikes, atm: latestAtm,
+      spot_price: lastData?.spot_price, expiry: lastData?.expiry,
+      sentiment: lastData?.sentiment, filtered_pcr: lastData?.filtered_pcr,
+      chg_difference: lastData?.chg_difference, direction_change_pct: lastData?.direction_change_pct,
+      strike_step: lastData?.strike_step, timestamp: lastData?.timestamp,
+      total_put_oi: lastData?.total_put_oi, total_call_oi: lastData?.total_call_oi,
+      total_put_chg: lastData?.total_put_chg, total_call_chg: lastData?.total_call_chg,
+      total_put_price_chg: lastData?.total_put_price_chg, total_call_price_chg: lastData?.total_call_price_chg,
+      total_put_volume: lastData?.total_put_volume, total_call_volume: lastData?.total_call_volume,
+      atm_iv: lastData?.atm_iv, difference_trend: lastData?.difference_trend,
+    };
+    const res  = await fetch('/api/analyse-with-history', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await res.json();
+    if (data.error) {
+      const rawBlock = data.raw
+        ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:#9ca3af;font-size:0.72rem">Raw AI output ▼</summary><pre style="font-size:0.65rem;color:#d1d5db;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;background:#0d1117;padding:8px;border-radius:6px;margin-top:4px">${data.raw.replace(/</g,'&lt;')}</pre></details>`
+        : '';
+      document.getElementById(panelId).innerHTML = `<div style="color:#f87171;font-size:0.8rem">⚠ ${data.error}${rawBlock}</div>`;
+      return;
+    }
+    renderAnalysis(data, panelId);
+    _saveAnalysisPanel(panelId);
+    updateSetupActionTag(data.action, data.confluence?.reasons);
+    if (data.trade_setups && Object.keys(data.trade_setups).length) {
+      renderTradeSetupCards(data.trade_setups, data.atm, data.spot);
+      fetchSetupHistory();
+    }
+    if (data.action === 'TAKE_TRADE' && data.primary_trade) setPrimaryTrade(data);
+  } catch(e) {
+    document.getElementById('panelClaude').innerHTML = `<div style="color:#f87171;font-size:0.8rem">Network error: ${e.message}</div>`;
+  } finally {
+    btn.textContent = 'Review & Analyse ↺';
+    btn.disabled = false;
+  }
+}
+
+async function runAIAll() {
+  if (!latestStrikes.length) { alert('No data yet — wait for first fetch'); return; }
+  const btn1 = document.getElementById('btnClaudeAll');
+  const btn2 = document.getElementById('btnClaudeAll2');
+  const panelId = 'panelClaudeAll';
+  [btn1, btn2].forEach(b => { if (b) { b.textContent = '…'; b.disabled = true; } });
+  document.getElementById(panelId).innerHTML = '<div style="color:#4b5563;font-size:0.8rem">Loading performance + all previous Claude outputs…</div>';
+  try {
+    const payload = {
+      provider: 'anthropic', symbol,
+      strikes: latestStrikes, atm: latestAtm,
+      spot_price: lastData?.spot_price, expiry: lastData?.expiry,
+      sentiment: lastData?.sentiment, filtered_pcr: lastData?.filtered_pcr,
+      chg_difference: lastData?.chg_difference, direction_change_pct: lastData?.direction_change_pct,
+      strike_step: lastData?.strike_step, timestamp: lastData?.timestamp,
+      total_put_oi: lastData?.total_put_oi, total_call_oi: lastData?.total_call_oi,
+      total_put_chg: lastData?.total_put_chg, total_call_chg: lastData?.total_call_chg,
+      total_put_price_chg: lastData?.total_put_price_chg, total_call_price_chg: lastData?.total_call_price_chg,
+      total_put_volume: lastData?.total_put_volume, total_call_volume: lastData?.total_call_volume,
+      atm_iv: lastData?.atm_iv, difference_trend: lastData?.difference_trend,
+    };
+    const res  = await fetch('/api/analyse-all', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await res.json();
+    if (data.error) {
+      const rawBlock = data.raw
+        ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:#9ca3af;font-size:0.72rem">Raw AI output ▼</summary><pre style="font-size:0.65rem;color:#d1d5db;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;background:#0d1117;padding:8px;border-radius:6px;margin-top:4px">${data.raw.replace(/</g,'&lt;')}</pre></details>`
+        : '';
+      document.getElementById(panelId).innerHTML = `<div style="color:#f87171;font-size:0.8rem">⚠ ${data.error}${rawBlock}</div>`;
+      return;
+    }
+    renderAnalysis(data, panelId);
+    _saveAnalysisPanel(panelId);
+    updateSetupActionTag(data.action, data.confluence?.reasons);
+    if (data.trade_setups && Object.keys(data.trade_setups).length) {
+      renderTradeSetupCards(data.trade_setups, data.atm, data.spot);
+      fetchSetupHistory();
+    }
+    if (data.action === 'TAKE_TRADE' && data.primary_trade) setPrimaryTrade(data);
+  } catch(e) {
+    document.getElementById(panelId).innerHTML = `<div style="color:#f87171;font-size:0.8rem">Network error: ${e.message}</div>`;
+  } finally {
+    [btn1, btn2].forEach(b => { if (b) { b.textContent = 'All Analyse ◈'; b.disabled = false; } });
+  }
+}
+
+function updateSetupActionTag(action, reasons) {
+  const tag = document.getElementById('tradeSetupActionTag');
+  if (!action) { tag.style.display = 'none'; return; }
+  const t = new Date().toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+  if (action === 'TAKE_TRADE') {
+    tag.style.cssText = 'display:block;margin-top:6px;margin-bottom:4px;font-size:0.72rem;padding:5px 12px;border-radius:6px;font-weight:500;background:#052e16;border:1px solid #166534;color:#34d399';
+    tag.textContent = `✓ TAKE TRADE — setups updated at ${t}`;
+  } else {
+    const why = (reasons && reasons.length) ? ` · ${reasons[0]}` : '';
+    tag.style.cssText = 'display:block;margin-top:6px;margin-bottom:4px;font-size:0.72rem;padding:5px 12px;border-radius:6px;font-weight:500;background:#1c1008;border:1px solid #78350f;color:#fbbf24';
+    tag.textContent = `⏸ WAIT — existing setups unchanged${why} (${t})`;
+  }
+}
+
+function renderTradeSetupCards(setups, atm, spot) {
+  document.getElementById('tradeSetupTime').textContent = new Date().toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+  const container = document.getElementById('tradeSetupCards');
+  container.innerHTML = '';
+  for (const key of ['atm_ce_15min','atm_pe_15min','atm_ce_1hr','atm_pe_1hr']) {
+    const s = setups[key];
+    const tf  = key.endsWith('1hr') ? '1hr' : '15min';
+    const inst = key.includes('_ce_') ? 'CE' : 'PE';
+    const strikeNum = s?.strike ?? atm ?? '?';
+    const label = `${strikeNum} ${inst} · ${tf}`;
+    if (!s) {
+      container.innerHTML += `<div class="setup-card-empty">${label}<br><span style="font-size:0.65rem;margin-top:4px;display:block">No setup</span></div>`;
+      continue;
+    }
+    const isBuy = s.direction === 'BUY';
+    const dirClass = isBuy ? 'setup-dir-buy' : 'setup-dir-sell';
+    const dirLabel = isBuy ? '▲ BUY' : '▼ SELL';
+    const entryStr = s.entry_price > 0 ? `₹${s.entry_price.toFixed(1)}` : '—';
+    container.innerHTML += `
+      <div class="setup-card">
+        <div style="font-size:0.68rem;color:#6b7280;margin-bottom:2px">${label}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span class="${dirClass}">${dirLabel}</span>
+          <span style="font-size:0.68rem;color:#9ca3af">entry ${entryStr}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-bottom:6px;font-size:0.7rem">
+          <span style="color:#6b7280">Target</span><span style="color:#34d399">+${s.target_pct}%</span>
+          <span style="color:#6b7280">Stop</span><span style="color:#f87171">-${s.stop_pct}%</span>
+        </div>
+        <div style="font-size:0.67rem;color:#9ca3af;line-height:1.35">${s.rationale || ''}</div>
+      </div>`;
+  }
+}
+
+let _setupFilter     = 'all';
+let _setupDateFilter = 'today';
+let _setupRows       = [];
+
+function _todayIst() {
+  const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+function setSetupDateFilter(val) {
+  _setupDateFilter = val || 'today';
+  // Sync Today button
+  const todayBtn = document.getElementById('filterToday');
+  const picker   = document.getElementById('filterDatePicker');
+  if (_setupDateFilter === 'today') {
+    todayBtn.style.background  = '#1e3a5f';
+    todayBtn.style.color       = '#93c5fd';
+    todayBtn.style.borderColor = '#3b82f6';
+    picker.value = '';
+  } else {
+    todayBtn.style.background  = '#111318';
+    todayBtn.style.color       = '#6b7280';
+    todayBtn.style.borderColor = '#374151';
+  }
+  renderSetupRows(_setupRows);
+}
+
+function _populateDatePicker(rows) {
+  const picker = document.getElementById('filterDatePicker');
+  const dates  = [...new Set(rows.map(r => r.created_at ? r.created_at.slice(0, 10) : null).filter(Boolean))].sort().reverse();
+  // Rebuild options (keep placeholder)
+  picker.innerHTML = '<option value="">History…</option>';
+  dates.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d;
+    opt.textContent = d;
+    if (d === _setupDateFilter) opt.selected = true;
+    picker.appendChild(opt);
+  });
+}
+
+function setSetupFilter(f) {
+  _setupFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.style.background    = '#111318';
+    b.style.color         = '#6b7280';
+    b.style.borderColor   = '#374151';
+    b.classList.remove('filter-active');
+  });
+  const active = document.getElementById(f === 'all' ? 'filterAll' : f === 'buy' ? 'filterBuy' : 'filterSell');
+  if (active) {
+    active.style.background  = '#1e3a5f';
+    active.style.color       = '#93c5fd';
+    active.style.borderColor = '#3b82f6';
+  }
+  renderSetupRows(_setupRows);
+}
+
+function renderSetupRows(rows) {
+  const tbody = document.getElementById('setupHistoryBody');
+  const table = document.getElementById('setupHistoryTable');
+  const empty = document.getElementById('setupHistoryEmpty');
+  if (!rows.length) { empty.style.display = ''; table.style.display = 'none'; return; }
+
+  const nowMs = Date.now();
+  // IST offset: +5:30
+  const nowIstH = new Date(nowMs + 5.5*3600*1000).getUTCHours();
+  const nowIstM = new Date(nowMs + 5.5*3600*1000).getUTCMinutes();
+  const mktClosed = nowIstH > 15 || (nowIstH === 15 && nowIstM >= 30);
+
+  // Group: revisions map (parent_id → [rev rows])
+  const revMap = {};
+  rows.forEach(r => {
+    if (r.is_revision) {
+      if (!revMap[r.parent_id]) revMap[r.parent_id] = [];
+      revMap[r.parent_id].push(r);
+    }
+  });
+  const originals = rows.filter(r => !r.is_revision);
+
+  // Apply date filter
+  const todayStr  = _todayIst();
+  const afterDate = originals.filter(r => {
+    if (!r.created_at) return true;
+    const rowDate = r.created_at.slice(0, 10);
+    if (_setupDateFilter === 'today') return rowDate === todayStr;
+    if (_setupDateFilter)             return rowDate === _setupDateFilter;
+    return true;
+  });
+
+  // Apply direction filter
+  const filtered = afterDate.filter(r => {
+    if (_setupFilter === 'buy')  return r.direction === 'BUY';
+    if (_setupFilter === 'sell') return r.direction === 'SELL';
+    return true;
+  });
+  if (!filtered.length) { empty.style.display = ''; table.style.display = 'none'; return; }
+
+  tbody.innerHTML = '';
+
+  function buildRow(r, isRevision) {
+    const curr    = r.current_price ?? 0;
+    const entry   = r.entry_price  ?? 0;
+    const target  = r.target_price ?? 0;
+    const stop    = r.stop_price   ?? 0;
+    const isBuy   = r.direction === 'BUY';
+    // Client-side outcome: only close on target/stop hit or market close.
+    // eval_at timeframe (15min/1hr) does NOT expire a setup — keep tracking until market closes.
+    let cHitTgt = false, cHitStop = false;
+    if (!r.evaluated && curr > 0 && entry > 0) {
+      cHitTgt  = isBuy ? curr >= target : curr <= target;
+      cHitStop = isBuy ? curr <= stop   : curr >= stop;
+    }
+    const hitTarget  = r.hit_target || cHitTgt;
+    const hitStop    = r.hit_stop   || cHitStop;
+    const isMktClose = mktClosed && !r.evaluated && !hitTarget && !hitStop;
+
+    const outcomeClass = hitTarget ? 'setup-outcome-hit' : hitStop ? 'setup-outcome-miss' :
+                         isMktClose ? 'setup-outcome-miss' : 'setup-outcome-run';
+    const outcomeLabel = r.outcome_note ||
+      (hitTarget ? '✓ HIT TARGET' : hitStop ? '✗ HIT STOP' :
+       isMktClose ? '🔔 MKT CLOSE' : 'RUNNING');
+
+    const rowClass = hitTarget ? 'setup-hist-hit' : hitStop ? 'setup-hist-miss' : '';
+
+    let pnlVal = r.pnl_pct;
+    if (pnlVal == null && curr > 0 && entry > 0) {
+      pnlVal = isBuy ? (curr - entry) / entry * 100 : (entry - curr) / entry * 100;
+    }
+    const pnl      = pnlVal != null ? (pnlVal >= 0 ? `+${pnlVal.toFixed(1)}%` : `${pnlVal.toFixed(1)}%`) : '—';
+    const pnlColor = pnlVal > 0 ? '#34d399' : pnlVal < 0 ? '#f87171' : '#6b7280';
+
+    const livePnlVal = r.current_pnl_pct ?? (curr > 0 && entry > 0 && !r.evaluated
+      ? (isBuy ? (curr - entry) / entry * 100 : (entry - curr) / entry * 100) : null);
+    const livePnl      = livePnlVal != null ? (livePnlVal >= 0 ? `+${livePnlVal.toFixed(1)}%` : `${livePnlVal.toFixed(1)}%`) : '—';
+    const livePnlColor = livePnlVal > 0 ? '#34d399' : livePnlVal < 0 ? '#f87171' : '#6b7280';
+
+    const toTargetPct = curr > 0 && target > 0 && !r.evaluated
+      ? (isBuy ? (target - curr) / curr * 100 : (curr - target) / curr * 100) : null;
+    const toTargetStr = toTargetPct != null
+      ? (toTargetPct <= 0 ? `✓ reached` : `→ ${toTargetPct.toFixed(1)}% more`) : '';
+    const currLtpStr = curr > 0 ? curr.toFixed(1) : '—';
+
+    const time = r.created_at ? r.created_at.slice(11, 16) : '—';
+
+    // Revision styling
+    const revBg     = isRevision ? 'background:#0d1220;' : '';
+    const revIndent = isRevision ? 'padding-left:18px;' : '';
+    const revBadge  = isRevision
+      ? `<span style="font-size:0.58rem;background:#7c3aed;color:#fff;border-radius:3px;padding:1px 4px;margin-right:4px">REVISED</span>`
+      : '';
+    const note = isRevision && r.revision_note
+      ? `<span style="font-size:0.58rem;color:#9ca3af;margin-left:4px">(${r.revision_note})</span>` : '';
+
+    return `<tr class="${rowClass}" style="border-bottom:1px solid #1a1d2e;${revBg}">
+      <td style="padding:4px 8px;${revIndent}">${revBadge}${time}${note}</td>
+      <td style="padding:4px 8px">${r.timeframe||'—'}</td>
+      <td style="padding:4px 8px;text-align:right;font-weight:600;color:#a5b4fc">${r.strike||'—'}</td>
+      <td style="padding:4px 8px">${r.instrument||'—'}</td>
+      <td style="padding:4px 8px;font-weight:700;color:${isBuy?'#34d399':'#f87171'}">${r.direction||'—'}</td>
+      <td style="padding:4px 8px;text-align:right">${entry > 0 ? entry.toFixed(1) : '—'}</td>
+      <td style="padding:4px 8px;text-align:right;color:#e5e7eb">${currLtpStr}${toTargetStr ? `<br><span style="font-size:0.6rem;color:#9ca3af">${toTargetStr}</span>` : ''}</td>
+      <td style="padding:4px 8px;text-align:right;color:#34d399">${target > 0 ? target.toFixed(1) : '—'}</td>
+      <td style="padding:4px 8px;text-align:right;color:#f87171">${stop > 0 ? stop.toFixed(1) : '—'}</td>
+      <td style="padding:4px 8px;text-align:right;color:${livePnlColor}">${livePnl}</td>
+      <td style="padding:4px 8px" class="${outcomeClass}">${outcomeLabel}</td>
+      <td style="padding:4px 8px">${(() => {
+        if (r.outcome_note !== 'TIME EXIT') return '<span style="color:#374151">—</span>';
+        if (r.late_hit_target) return `<span style="color:#34d399;font-weight:600">✓ TGT</span><br><span style="font-size:0.6rem;color:#6b7280">${r.late_hit_at ? r.late_hit_at.slice(11,16) : ''}</span>`;
+        if (r.late_hit_stop)   return `<span style="color:#f87171;font-weight:600">✗ SL</span><br><span style="font-size:0.6rem;color:#6b7280">${r.late_hit_at ? r.late_hit_at.slice(11,16) : ''}</span>`;
+        return '<span style="color:#6b7280;font-size:0.65rem">watching</span>';
+      })()}</td>
+      <td style="padding:4px 8px;text-align:right;color:${pnlColor}">${pnl}</td>
+    </tr>`;
+  }
+
+  // Render: original → its revisions below
+  filtered.forEach(r => {
+    tbody.innerHTML += buildRow(r, false);
+    (revMap[r.id] || []).sort((a, b) => (a.created_at||'').localeCompare(b.created_at||'')).forEach(rev => {
+      tbody.innerHTML += buildRow(rev, true);
+    });
+  });
+
+  table.style.display = 'table';
+  empty.style.display = 'none';
+}
+
+async function fetchSetupHistory() {
+  try {
+    const res  = await fetch(`/trade-setups?symbol=${symbol}&limit=200`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return;
+    _setupRows = rows;
+    _populateDatePicker(rows);
+    renderSetupRows(rows);
+  } catch(e) {}
+}
+
+function sparkline(values, width, height) {
+  if (!values || values.length < 2) return '<span style="color:#374151;font-size:0.65rem">—</span>';
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = max - min || 1;
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * width;
+    const y = height - ((v - min) / range) * height;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  const last = values[values.length - 1];
+  const first = values[0];
+  const color = last > first ? '#34d399' : last < first ? '#f87171' : '#6b7280';
+  return `<svg class="spark" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.2"/></svg>`;
+}
+
+function renderStrikeDetail() {
+  const body = document.getElementById('strikeBody');
+  if (!latestStrikes.length) {
+    body.innerHTML = '<tr><td colspan="16" style="text-align:center;color:#6b7280">Waiting for data…</td></tr>';
+    return;
+  }
+  // Build OI history index from SSE replay data (recentRows + all chart history via _historySnapshots)
+  const oiHistory = {};  // strike → [ce_oi, pe_oi] pairs per snapshot
+  for (const snap of _historySnapshots) {
+    for (const s of (snap.strikes ?? [])) {
+      if (!oiHistory[s.strike]) oiHistory[s.strike] = [];
+      oiHistory[s.strike].push(s.ce_oi + (s.pe_oi ?? 0));
+    }
+  }
+
+  const showEx = document.getElementById('showExtras')?.checked;
+  const exStyle = showEx ? '' : 'display:none';
+  body.innerHTML = latestStrikes.map(s => {
+    const isAtm = s.strike === latestAtm;
+    const sparkSvg = sparkline(oiHistory[s.strike] ?? [], 44, 16);
+    return `<tr class="${isAtm ? 'atm-row' : ''}">
+      <td style="color:${actionColor(s.ce_action)};font-size:0.72rem;font-weight:600" title="${s.ce_action}">${actionLabel(s.ce_action)}</td>
+      <td class="col-extra" style="${exStyle}">${fmt(s.ce_volume)}</td>
+      <td class="col-extra" style="${exStyle}">${s.ce_iv ? s.ce_iv.toFixed(1) : '—'}</td>
+      <td>${s.ce_ltp?.toFixed(2) ?? '—'}</td>
+      <td class="${tdColor(s.ce_price_chg)}">${fmtP(s.ce_price_chg)}</td>
+      <td class="${tdColor(s.ce_chg)}">${fmt(s.ce_chg)}</td>
+      <td>${fmt(s.ce_oi)}</td>
+      <td style="text-align:center;font-weight:600">${s.strike}${isAtm ? ' ◆' : ''}</td>
+      <td style="text-align:center">${sparkSvg}</td>
+      <td>${fmt(s.pe_oi)}</td>
+      <td class="${tdColor(s.pe_chg)}">${fmt(s.pe_chg)}</td>
+      <td class="${tdColor(s.pe_price_chg)}">${fmtP(s.pe_price_chg)}</td>
+      <td>${s.pe_ltp?.toFixed(2) ?? '—'}</td>
+      <td class="col-extra" style="${exStyle}">${s.pe_iv ? s.pe_iv.toFixed(1) : '—'}</td>
+      <td class="col-extra" style="${exStyle}">${fmt(s.pe_volume)}</td>
+      <td style="color:${actionColor(s.pe_action)};font-size:0.72rem;font-weight:600" title="${s.pe_action}">${actionLabel(s.pe_action)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderTable() {
+  const rows = recentRows.slice(-5).reverse(); // newest first
+  const body = document.getElementById('histBody');
+  body.innerHTML = rows.map(d => `
+    <tr>
+      <td>${(d.timestamp ?? '').slice(11, 16)}</td>
+      <td>${d.spot_price?.toFixed(2) ?? '—'}</td>
+      <td>${d.atm ?? '—'}</td>
+      <td>${fmt(d.total_put_oi)}</td>
+      <td>${fmt(d.total_call_oi)}</td>
+      <td class="${tdColor(d.difference)}">${fmt(d.difference)}</td>
+      <td>${d.filtered_pcr ?? '—'}</td>
+      <td class="${tdColor(d.total_put_chg)}">${fmt(d.total_put_chg)}</td>
+      <td class="${tdColor(d.total_call_chg)}">${fmt(d.total_call_chg)}</td>
+      <td class="${tdColor(d.chg_difference)}">${fmt(d.chg_difference)}</td>
+      <td class="${tdColor(d.total_put_price_chg)}">${fmtP(d.total_put_price_chg)}</td>
+      <td class="${tdColor(d.total_call_price_chg)}">${fmtP(d.total_call_price_chg)}</td>
+      <td style="text-align:left;max-width:180px;overflow:hidden;text-overflow:ellipsis">${d.sentiment ?? '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function applyData(d) {
+  if (d.error) { setStatus(false, d.error); return; }
+  if (d.market_closed) {
+    // Close the SSE connection — server task has already exited
+    if (es) { es.close(); es = null; }
+    scheduleMarketOpenReconnect(d.time);
+    return;
+  }
+
+  document.getElementById('preBanner').style.display = d.pre_analysis ? 'block' : 'none';
+
+  document.getElementById('v-spot').textContent  = d.spot_price?.toFixed(2) ?? '—';
+  document.getElementById('v-atm').textContent   = d.atm ?? '—';
+  document.getElementById('v-exp').textContent   = d.expiry ?? '—';
+  document.getElementById('v-poi').textContent   = fmt(d.total_put_oi);
+  document.getElementById('v-coi').textContent   = fmt(d.total_call_oi);
+  const diffEl = document.getElementById('v-diff');
+  diffEl.textContent = fmt(d.difference);
+  diffEl.className = 'value ' + colorClass(d.difference);
+  document.getElementById('v-pcr').textContent   = d.filtered_pcr ?? '—';
+  const pchgEl = document.getElementById('v-pchg');
+  pchgEl.textContent = fmt(d.total_put_chg);
+  pchgEl.className = 'value ' + colorClass(d.total_put_chg);
+  const cchgEl = document.getElementById('v-cchg');
+  cchgEl.textContent = fmt(d.total_call_chg);
+  cchgEl.className = 'value ' + colorClass(d.total_call_chg);
+  const cdEl = document.getElementById('v-cdiff');
+  cdEl.textContent = fmt(d.chg_difference);
+  cdEl.className = 'value ' + colorClass(d.chg_difference);
+  const dirEl = document.getElementById('v-dir');
+  dirEl.textContent = (d.direction_change_pct ?? 0).toFixed(1) + '%';
+  dirEl.className = 'value ' + colorClass(d.direction_change_pct);
+
+  const trendEl = document.getElementById('v-trend');
+  trendEl.textContent = d.difference_trend ?? '—';
+  const isWeak = (d.difference_trend ?? '').includes('Continuously Weakening');
+  trendEl.className = 'value ' + (isWeak ? 'yellow' : '');
+
+  const ppEl = document.getElementById('v-ppchg');
+  ppEl.textContent = fmtP(d.total_put_price_chg);
+  ppEl.className = 'value ' + colorClass(d.total_put_price_chg);
+  const cpEl = document.getElementById('v-cpchg');
+  cpEl.textContent = fmtP(d.total_call_price_chg);
+  cpEl.className = 'value ' + colorClass(d.total_call_price_chg);
+
+  const atmIv = d.atm_iv || {};
+  document.getElementById('v-ceiv').textContent = atmIv.ce_iv ? atmIv.ce_iv.toFixed(1) + '%' : '—';
+  document.getElementById('v-peiv').textContent = atmIv.pe_iv ? atmIv.pe_iv.toFixed(1) + '%' : '—';
+
+  const sentEl = document.getElementById('sentiment');
+  const sent = d.sentiment ?? '—';
+  sentEl.textContent = '⚡ ' + sent;
+  const isIndecision = sent.includes('Indecision');
+  sentEl.style.borderColor = isIndecision ? '#d97706' : '#2d3148';
+  sentEl.style.color       = isIndecision ? '#fbbf24' : '';
+
+  const ts = (d.timestamp ?? '').slice(11, 16);
+  push(ts, d.filtered_pcr, d.difference, d.chg_difference, d.total_call_price_chg, d.total_put_price_chg);
+
+  recentRows.push(d);
+  if (recentRows.length > 5) recentRows.shift();
+  renderTable();
+
+  const prevData = lastData;  // capture before overwrite for OI spike calc
+  latestStrikes = d.strikes ?? [];
+  latestAtm = d.atm ?? null;
+  lastData = d;
+  // Accumulate for sparklines (capped at 200 to match server-side history)
+  _historySnapshots.push(d);
+  if (_historySnapshots.length > 200) _historySnapshots.shift();
+  // Enrich strikes with writer/buyer classification
+  latestStrikes.forEach(s => {
+    s.ce_action = classifyAction(s.ce_price_chg, s.ce_chg);
+    s.pe_action = classifyAction(s.pe_price_chg, s.pe_chg);
+  });
+  document.getElementById('strikeDetailTs').textContent = '— ' + (d.timestamp ?? '').slice(11, 16);
+  renderStrikeDetail();
+  showAlgo();
+
+  // Feature 1: zone proximity (uses algo zones from last AI result stored in sentiment/showAlgo output)
+  checkZoneProximity(d.spot_price, window._lastAlgoFeatures ?? null);
+  // Feature 2: OI spike detector
+  updateOiSpikes(latestStrikes, prevData);
+  // Feature 3: ATM PE/CE ratio
+  updateAtmRatio(latestStrikes, latestAtm);
+  // Feature 5: refresh primary trade card live P&L
+  renderPrimaryTrade();
+
+  document.getElementById('lastTs').textContent = 'Last update: ' + (d.timestamp ?? '');
+  setStatus(true);
+}
+
+// ── Feature 6: Max Pain ────────────────────────────────────
+async function fetchMaxPain() {
+  try {
+    const res = await fetch(`/api/max-pain?symbol=${symbol}`);
+    const data = await res.json();
+    const el = document.getElementById('v-maxpain');
+    if (data.error || !data.max_pain) { el.textContent = '—'; return; }
+    el.textContent = data.max_pain;
+    // Colour: if spot is above max pain → bearish pull; below → bullish pull
+    const spot = data.spot ?? 0;
+    el.className = 'value ' + (spot > data.max_pain ? 'red' : spot < data.max_pain ? 'green' : 'yellow');
+  } catch(_) {}
+}
+
+// ── Feature 9: Session OI Summary ─────────────────────────
+async function fetchOiSummary() {
+  const btn = document.getElementById('btnOiSummary');
+  btn.textContent = '…'; btn.disabled = true;
+  try {
+    const res = await fetch(`/api/oi-summary?symbol=${symbol}`);
+    const data = await res.json();
+    const container = document.getElementById('oiSummaryContent');
+    if (data.error) {
+      container.innerHTML = `<div style="color:#f87171;font-size:0.78rem">${data.error}</div>`;
+      return;
+    }
+    document.getElementById('oiSummaryTs').textContent =
+      `— ${(data.from_ts ?? '').slice(11,16)} → ${(data.to_ts ?? '').slice(11,16)} (${data.snapshots_compared} snaps)`;
+
+    const card = (title, rows, positive) => {
+      const rowsHtml = rows.map(r => {
+        const sign = r.delta > 0 ? '+' : '';
+        const color = (r.delta > 0) === positive ? (positive ? '#34d399' : '#f87171') : '#6b7280';
+        return `<div class="oi-sum-row">
+          <span style="font-weight:600">${r.strike}</span>
+          <span>OI ${fmt(r.current_oi)}</span>
+          <span style="color:${color};font-weight:600">${sign}${fmt(r.delta)}</span>
+        </div>`;
+      }).join('');
+      return `<div class="oi-sum-card"><h4>${title}</h4>${rowsHtml}</div>`;
+    };
+
+    container.innerHTML =
+      card('CE Builders (↑ Resistance)', data.ce_builders, false) +
+      card('PE Builders (↑ Support)', data.pe_builders, true) +
+      card('CE Unwinders (↓ Resistance)', data.ce_unwinders, true) +
+      card('PE Unwinders (↓ Support)', data.pe_unwinders, false);
+  } catch(e) {
+    document.getElementById('oiSummaryContent').innerHTML = `<div style="color:#f87171;font-size:0.78rem">Error: ${e.message}</div>`;
+  } finally {
+    btn.textContent = 'Refresh ↺'; btn.disabled = false;
+  }
+}
+
+let _reconnectTimer = null;
+
+function scheduleMarketOpenReconnect(currentTime) {
+  if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = null; }
+
+  // Compute ms until next 9:15 IST
+  const nowIST  = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const open    = new Date(nowIST);
+  open.setHours(9, 15, 0, 0);
+  if (nowIST >= open) open.setDate(open.getDate() + 1); // already past today's open → tomorrow
+
+  const ms  = open - nowIST;
+  const hrs = Math.floor(ms / 3600000);
+  const min = Math.floor((ms % 3600000) / 60000);
+  setStatus(false, `Market closed (${currentTime}) — auto-reconnect in ${hrs}h ${min}m`);
+
+  _reconnectTimer = setTimeout(() => {
+    _reconnectTimer = null;
+    reconnect();
+  }, ms);
+}
+
+function setStatus(ok, msg) {
+  const el = document.getElementById('status');
+  el.textContent = ok ? 'Live' : ('Error: ' + msg);
+  el.className = 'status ' + (ok ? 'live' : 'err');
+}
+
+function buildUrl() {
+  const strike = document.getElementById('strikeInput').value;
+  const wings  = document.getElementById('wingsSelect').value;
+  let url = `/stream?symbol=${symbol}&wings=${wings}`;
+  if (strike) url += `&strike=${strike}`;
+  return url;
+}
+
+function connect() {
+  if (es) { es.close(); es = null; }
+  setStatus(false, 'Connecting…');
+  es = new EventSource(buildUrl());
+  es.onmessage = e => { try { applyData(JSON.parse(e.data)); } catch(_) {} };
+  es.onerror = () => { setStatus(false, 'Connection lost — retrying…'); };
+}
+
+function reconnect() {
+  if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = null; }
+  labels.length = 0; pcrData.length = 0; diffData.length = 0; chgData.length = 0;
+  callPriceData.length = 0; putPriceData.length = 0;
+  recentRows.length = 0;
+  renderTable();
+  latestStrikes = [];
+  latestAtm = null;
+  lastData = null;
+  document.getElementById('strikeDetailTs').textContent = '';
+  renderStrikeDetail();
+  document.getElementById('panelAlgo').innerHTML  = '<div style="color:#4b5563;font-size:0.8rem">Waiting for first data…</div>';
+  _restoreAnalysisPanel('panelClaude', 'Click Analyse to run Claude…');
+  clearPrimaryTrade();
+  document.getElementById('zoneAlert').style.display = 'none';
+  document.getElementById('oiSpikeBar').style.display = 'none';
+  window._lastAlgoFeatures = null;
+  _historySnapshots.length = 0;
+  document.getElementById('v-maxpain').textContent = '—';
+  document.getElementById('oiSummaryContent').innerHTML = '<div style="color:#4b5563;font-size:0.78rem">Click Refresh to load session OI changes…</div>';
+  document.getElementById('oiSummaryTs').textContent = '';
+  document.getElementById('panelGPT').innerHTML    = '<div style="color:#4b5563;font-size:0.8rem">Click Analyse to run ChatGPT…</div>';
+  _restoreAnalysisPanel('panelClaudeAll', 'Click All Analyse to run Claude with full history…');
+  connect();
+}
+
+function switchSymbol(sym, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  symbol = sym;
+  location.hash = sym;
+  reconnect();
+  _initPanelsFromDB();
+}
+
+// Restore active tab on load if hash says BANKNIFTY
+if (symbol === 'BANKNIFTY') {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', t.textContent.trim() === 'BANKNIFTY');
+  });
+}
+
+connect();
+_initPanelsFromDB();
+// Load setup history on page load and refresh every 60s
+fetchSetupHistory();
+setInterval(fetchSetupHistory, 60000);
+// Max pain: load on page load and refresh every 5 min (matches OI poll cadence)
+fetchMaxPain();
+setInterval(fetchMaxPain, 300000);
+// Request notification permission for TAKE_TRADE alerts
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+</script>
+</body>
+</html>
